@@ -1,0 +1,159 @@
+version: '3.8'
+
+services:
+  # MQTT Broker
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: nms-mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./config/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+    networks:
+      - nms-network
+
+  # Database
+  postgres:
+    image: postgres:15
+    container_name: nms-postgres
+    environment:
+      POSTGRES_DB: nms
+      POSTGRES_USER: nms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nms_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - nms-network
+
+  # Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: nms-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus:/etc/prometheus
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    networks:
+      - nms-network
+
+  # Alertmanager
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: nms-alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./config/alertmanager:/etc/alertmanager
+      - alertmanager_data:/alertmanager
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+      - '--web.external-url=http://localhost:9093'
+    networks:
+      - nms-network
+
+  # Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: nms-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: false
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning
+      - ./dashboards:/var/lib/grafana/dashboards
+      - grafana_data:/var/lib/grafana
+    networks:
+      - nms-network
+
+  # SNMP Exporter
+  snmp-exporter:
+    image: prom/snmp-exporter:latest
+    container_name: nms-snmp-exporter
+    ports:
+      - "9116:9116"
+    volumes:
+      - ./config/snmp-exporter:/etc/snmp_exporter
+    command:
+      - '--config.file=/etc/snmp_exporter/snmp.yml'
+    networks:
+      - nms-network
+
+  # RESTCONF Poller
+  restconf-poller:
+    build:
+      context: ../apps/restconf_poller
+      dockerfile: Dockerfile
+    container_name: nms-restconf-poller
+    ports:
+      - "8001:8001"
+    environment:
+      - INVENTORY_FILE=/app/inventory/devices.csv
+      - PROMETHEUS_PORT=8001
+    volumes:
+      - ../inventory:/app/inventory:ro
+      - ../config/restconf:/app/config
+    networks:
+      - nms-network
+    depends_on:
+      - postgres
+
+  # MQTT Ingestor
+  mqtt-ingestor:
+    build:
+      context: ../apps/mqtt_ingestor
+      dockerfile: Dockerfile
+    container_name: nms-mqtt-ingestor
+    ports:
+      - "8002:8002"
+    environment:
+      - MQTT_BROKER=mosquitto:1883
+      - PROMETHEUS_PORT=8002
+      - ALARM_SERVICE_URL=http://alarm-service:8003
+    volumes:
+      - ../inventory:/app/inventory:ro
+    networks:
+      - nms-network
+    depends_on:
+      - mosquitto
+      - alarm-service
+
+  # Alarm Service
+  alarm-service:
+    build:
+      context: ../apps/alarm_service
+      dockerfile: Dockerfile
+    container_name: nms-alarm-service
+    ports:
+      - "8003:8003"
+    environment:
+      - DATABASE_URL=postgresql://nms:nms_password@postgres:5432/nms
+      - ALARM_SERVICE_PORT=8003
+    volumes:
+      - ../inventory:/app/inventory:ro
+    networks:
+      - nms-network
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
+
+networks:
+  nms-network:
+    driver: bridge
+

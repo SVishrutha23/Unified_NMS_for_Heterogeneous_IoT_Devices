@@ -1,0 +1,65 @@
+groups:
+  - name: device_alerts
+    rules:
+      - alert: DeviceDown
+        expr: device_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Device {{ $labels.device_id }} is down"
+          description: "Device {{ $labels.device_id }} has been down for more than 1 minute"
+
+      - alert: StaleTelemetry
+        expr: time() - last_seen > 300
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Device {{ $labels.device_id }} has stale telemetry"
+          description: "Device {{ $labels.device_id }} last seen {{ $value }} seconds ago"
+
+      - alert: HighTemperature
+        expr: temperature > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Device {{ $labels.device_id }} temperature is high"
+          description: "Device {{ $labels.device_id }} temperature is {{ $value }}°C"
+
+      - alert: LowBattery
+        expr: battery_level < 20
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Device {{ $labels.device_id }} battery is low"
+          description: "Device {{ $labels.device_id }} battery level is {{ $value }}%"
+
+      - alert: LowRSSI
+        expr: rssi < -80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Device {{ $labels.device_id }} has low signal"
+          description: "Device {{ $labels.device_id }} RSSI is {{ $value }} dBm"
+
+  - name: recording_rules
+    rules:
+      - record: last_seen
+        expr: time() - (device_up * 0)
+
+      - record: device_up
+        expr: up{job=~".*"} * 1
+
+      - record: battery_level
+        expr: battery_percent{device_id!=""}
+
+      - record: rssi
+        expr: signal_strength{device_id!=""}
+
+      - record: temperature
+        expr: temp_celsius{device_id!=""}
+

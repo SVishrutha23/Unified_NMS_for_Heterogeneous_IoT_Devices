@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NMS System Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+        .header h1 {
+            margin: 0;
+            color: #333;
+            font-size: 2.5em;
+        }
+        .header p {
+            margin: 10px 0 0 0;
+            color: #666;
+            font-size: 1.2em;
+        }
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+        .card h3 {
+            margin: 0 0 20px 0;
+            color: #333;
+            font-size: 1.4em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        .device {
+            border-left: 4px solid #28a745;
+            margin: 15px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+        .device:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .device.offline {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+        .device.alarm {
+            border-left-color: #ffc107;
+            background: #fff3cd;
+        }
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            margin: 12px 0;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .metric:last-child {
+            border-bottom: none;
+        }
+        .metric-value {
+            font-weight: bold;
+            color: #007bff;
+            font-size: 1.1em;
+        }
+        .alarm {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 15px 0;
+            transition: all 0.3s ease;
+        }
+        .alarm:hover {
+            transform: translateX(5px);
+        }
+        .alarm.open {
+            border-color: #dc3545;
+            background: #f8d7da;
+        }
+        .alarm.ack {
+            border-color: #ffc107;
+            background: #fff3cd;
+        }
+        .alarm.resolved {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin-right: 10px;
+            animation: pulse 2s infinite;
+        }
+        .status-online { 
+            background-color: #28a745; 
+        }
+        .status-offline { 
+            background-color: #dc3545; 
+        }
+        .status-warning { 
+            background-color: #ffc107; 
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+        .controls {
+            margin: 20px 0;
+            text-align: center;
+        }
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 8px;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        .btn.danger {
+            background: linear-gradient(45deg, #dc3545, #c82333);
+        }
+        .btn.success {
+            background: linear-gradient(45deg, #28a745, #20c997);
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .stat-label {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 NMS System Dashboard</h1>
+            <p>Unified Network Management System for Heterogeneous IoT Devices</p>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="startDemo()">🚀 Start Demo</button>
+            <button class="btn danger" onclick="simulateAlarm()">🚨 Simulate Alarm</button>
+            <button class="btn success" onclick="resolveAlarms()">✅ Resolve Alarms</button>
+            <button class="btn" onclick="resetDemo()">🔄 Reset Demo</button>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-value" id="totalDevices">4</div>
+                <div class="stat-label">Total Devices</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="onlineDevices">4</div>
+                <div class="stat-label">Online Devices</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="activeAlarms">0</div>
+                <div class="stat-label">Active Alarms</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">150ms</div>
+                <div class="stat-label">Avg Response</div>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <div class="card">
+                <h3>📊 Temperature Trends</h3>
+                <div class="chart-container">
+                    <canvas id="temperatureChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🔋 Battery Levels</h3>
+                <div class="chart-container">
+                    <canvas id="batteryChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📶 Signal Strength</h3>
+                <div class="chart-container">
+                    <canvas id="signalChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>📱 Device Status</h3>
+                <div id="devicesList">
+                    <div class="device" id="sensor-11">
+                        <span class="status-indicator status-online"></span>
+                        <strong>sensor-11</strong> (MQTT)
+                        <div class="metric">
+                            <span>Battery:</span>
+                            <span class="metric-value">85%</span>
+                        </div>
+                        <div class="metric">
+                            <span>Temperature:</span>
+                            <span class="metric-value">25°C</span>
+                        </div>
+                        <div class="metric">
+                            <span>Signal:</span>
+                            <span class="metric-value">-65 dBm</span>
+                        </div>
+                    </div>
+                    <div class="device" id="sensor-12">
+                        <span class="status-indicator status-online"></span>
+                        <strong>sensor-12</strong> (MQTT)
+                        <div class="metric">
+                            <span>Battery:</span>
+                            <span class="metric-value">90%</span>
+                        </div>
+                        <div class="metric">
+                            <span>Temperature:</span>
+                            <span class="metric-value">22°C</span>
+                        </div>
+                        <div class="metric">
+                            <span>Signal:</span>
+                            <span class="metric-value">-60 dBm</span>
+                        </div>
+                    </div>
+                    <div class="device" id="gw-01">
+                        <span class="status-indicator status-online"></span>
+                        <strong>gw-01</strong> (RESTCONF)
+                        <div class="metric">
+                            <span>Battery:</span>
+                            <span class="metric-value">95%</span>
+                        </div>
+                        <div class="metric">
+                            <span>Temperature:</span>
+                            <span class="metric-value">30°C</span>
+                        </div>
+                        <div class="metric">
+                            <span>Signal:</span>
+                            <span class="metric-value">-50 dBm</span>
+                        </div>
+                    </div>
+                    <div class="device" id="ap-01">
+                        <span class="status-indicator status-online"></span>
+                        <strong>ap-01</strong> (SNMP)
+                        <div class="metric">
+                            <span>Battery:</span>
+                            <span class="metric-value">80%</span>
+                        </div>
+                        <div class="metric">
+                            <span>Temperature:</span>
+                            <span class="metric-value">28°C</span>
+                        </div>
+                        <div class="metric">
+                            <span>Signal:</span>
+                            <span class="metric-value">-55 dBm</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🚨 Active Alarms</h3>
+                <div id="alarmsList">
+                    <p style="text-align: center; color: #28a745; font-size: 1.2em;">✅ No active alarms</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let devices = {
+            'sensor-11': { battery: 85, temperature: 25, rssi: -65, status: 'online' },
+            'sensor-12': { battery: 90, temperature: 22, rssi: -60, status: 'online' },
+            'gw-01': { battery: 95, temperature: 30, rssi: -50, status: 'online' },
+            'ap-01': { battery: 80, temperature: 28, rssi: -55, status: 'online' }
+        };
+        
+        let alarms = [];
+        let demoRunning = false;
+        let charts = {};
+
+        // Initialize charts
+        function initCharts() {
+            // Temperature Chart
+            const tempCtx = document.getElementById('temperatureChart').getContext('2d');
+            charts.temperature = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Now'],
+                    datasets: Object.keys(devices).map((deviceId, index) => ({
+                        label: deviceId,
+                        data: [devices[deviceId].temperature],
+                        borderColor: `hsl(${index * 90}, 70%, 50%)`,
+                        backgroundColor: `hsla(${index * 90}, 70%, 50%, 0.1)`,
+                        tension: 0.4,
+                        fill: false
+                    }))
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Temperature (°C)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Device Temperature Over Time'
+                        }
+                    }
+                }
+            });
+
+            // Battery Chart
+            const batteryCtx = document.getElementById('batteryChart').getContext('2d');
+            charts.battery = new Chart(batteryCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(devices),
+                    datasets: [{
+                        label: 'Battery Level (%)',
+                        data: Object.values(devices).map(d => d.battery),
+                        backgroundColor: Object.values(devices).map(d => 
+                            d.battery > 50 ? 'rgba(40, 167, 69, 0.8)' : 
+                            d.battery > 20 ? 'rgba(255, 193, 7, 0.8)' : 'rgba(220, 53, 69, 0.8)'
+                        ),
+                        borderColor: Object.values(devices).map(d => 
+                            d.battery > 50 ? 'rgba(40, 167, 69, 1)' : 
+                            d.battery > 20 ? 'rgba(255, 193, 7, 1)' : 'rgba(220, 53, 69, 1)'
+                        ),
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Battery Level (%)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Device Battery Levels'
+                        }
+                    }
+                }
+            });
+
+            // Signal Chart
+            const signalCtx = document.getElementById('signalChart').getContext('2d');
+            charts.signal = new Chart(signalCtx, {
+                type: 'radar',
+                data: {
+                    labels: Object.keys(devices),
+                    datasets: [{
+                        label: 'Signal Strength (dBm)',
+                        data: Object.values(devices).map(d => Math.abs(d.rssi)),
+                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 2,
+                        pointBackgroundColor: 'rgba(102, 126, 234, 1)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Signal Strength'
+                            }
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Device Signal Strength'
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCharts() {
+            // Update temperature chart
+            const now = new Date().toLocaleTimeString();
+            charts.temperature.data.labels.push(now);
+            charts.temperature.data.labels = charts.temperature.data.labels.slice(-10); // Keep last 10 points
+            
+            Object.keys(devices).forEach((deviceId, index) => {
+                charts.temperature.data.datasets[index].data.push(devices[deviceId].temperature);
+                charts.temperature.data.datasets[index].data = charts.temperature.data.datasets[index].data.slice(-10);
+            });
+            charts.temperature.update();
+
+            // Update battery chart
+            charts.battery.data.datasets[0].data = Object.values(devices).map(d => d.battery);
+            charts.battery.data.datasets[0].backgroundColor = Object.values(devices).map(d => 
+                d.battery > 50 ? 'rgba(40, 167, 69, 0.8)' : 
+                d.battery > 20 ? 'rgba(255, 193, 7, 0.8)' : 'rgba(220, 53, 69, 0.8)'
+            );
+            charts.battery.update();
+
+            // Update signal chart
+            charts.signal.data.datasets[0].data = Object.values(devices).map(d => Math.abs(d.rssi));
+            charts.signal.update();
+        }
+
+        function updateDeviceDisplay(deviceId) {
+            const device = devices[deviceId];
+            const element = document.getElementById(deviceId);
+            const statusIndicator = element.querySelector('.status-indicator');
+            const metrics = element.querySelectorAll('.metric-value');
+            
+            // Update status indicator
+            if (device.status === 'online') {
+                statusIndicator.className = 'status-indicator status-online';
+            } else {
+                statusIndicator.className = 'status-indicator status-offline';
+            }
+            
+            // Update metrics
+            metrics[0].textContent = device.battery + '%';
+            metrics[1].textContent = device.temperature + '°C';
+            metrics[2].textContent = device.rssi + ' dBm';
+            
+            // Update device class
+            element.className = 'device';
+            if (device.status === 'offline') {
+                element.classList.add('offline');
+            }
+            if (hasAlarm(deviceId)) {
+                element.classList.add('alarm');
+            }
+        }
+
+        function hasAlarm(deviceId) {
+            return alarms.some(alarm => alarm.deviceId === deviceId && alarm.state !== 'RESOLVED');
+        }
+
+        function updateAlarmsDisplay() {
+            const alarmsList = document.getElementById('alarmsList');
+            const activeAlarmsCount = alarms.filter(alarm => alarm.state === 'OPEN').length;
+            
+            document.getElementById('activeAlarms').textContent = activeAlarmsCount;
+            
+            if (alarms.length === 0) {
+                alarmsList.innerHTML = '<p style="text-align: center; color: #28a745; font-size: 1.2em;">✅ No active alarms</p>';
+                return;
+            }
+            
+            alarmsList.innerHTML = alarms.map(alarm => `
+                <div class="alarm ${alarm.state.toLowerCase()}">
+                    <strong>${alarm.deviceId}</strong> - ${alarm.symptom}
+                    <div style="margin-top: 8px; font-size: 0.9em; color: #666;">
+                        <span>State: ${alarm.state}</span>
+                        <span style="margin-left: 15px;">Created: ${alarm.createdAt}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function createAlarm(deviceId, symptom, data) {
+            const alarm = {
+                id: alarms.length + 1,
+                deviceId: deviceId,
+                symptom: symptom,
+                state: 'OPEN',
+                createdAt: new Date().toLocaleTimeString(),
+                data: data
+            };
+            alarms.push(alarm);
+            updateAlarmsDisplay();
+            updateDeviceDisplay(deviceId);
+        }
+
+        function startDemo() {
+            if (demoRunning) return;
+            demoRunning = true;
+            
+            // Simulate normal operation with chart updates
+            const interval = setInterval(() => {
+                // Simulate small variations
+                Object.keys(devices).forEach(deviceId => {
+                    devices[deviceId].battery += (Math.random() - 0.5) * 2;
+                    devices[deviceId].temperature += (Math.random() - 0.5) * 1;
+                    devices[deviceId].rssi += (Math.random() - 0.5) * 2;
+                    
+                    // Keep values in reasonable ranges
+                    devices[deviceId].battery = Math.max(0, Math.min(100, devices[deviceId].battery));
+                    devices[deviceId].temperature = Math.max(15, Math.min(50, devices[deviceId].temperature));
+                    devices[deviceId].rssi = Math.max(-100, Math.min(-30, devices[deviceId].rssi));
+                    
+                    updateDeviceDisplay(deviceId);
+                });
+                updateCharts();
+            }, 2000);
+            
+            // Simulate alarm scenarios
+            setTimeout(() => {
+                devices['sensor-11'].battery = 15;
+                updateDeviceDisplay('sensor-11');
+                createAlarm('sensor-11', 'Low Battery', { battery: 15 });
+                updateCharts();
+            }, 3000);
+            
+            setTimeout(() => {
+                devices['sensor-12'].temperature = 45;
+                updateDeviceDisplay('sensor-12');
+                createAlarm('sensor-12', 'High Temperature', { temperature: 45 });
+                updateCharts();
+            }, 8000);
+            
+            setTimeout(() => {
+                devices['sensor-11'].status = 'offline';
+                updateDeviceDisplay('sensor-11');
+                createAlarm('sensor-11', 'Device Offline', { status: 'offline' });
+                updateCharts();
+            }, 13000);
+            
+            setTimeout(() => {
+                devices['sensor-12'].rssi = -85;
+                updateDeviceDisplay('sensor-12');
+                createAlarm('sensor-12', 'Low Signal', { rssi: -85 });
+                updateCharts();
+            }, 18000);
+            
+            setTimeout(() => {
+                devices['sensor-11'].status = 'online';
+                devices['sensor-11'].battery = 85;
+                updateDeviceDisplay('sensor-11');
+                updateCharts();
+            }, 23000);
+            
+            setTimeout(() => {
+                clearInterval(interval);
+                demoRunning = false;
+            }, 30000);
+        }
+
+        function simulateAlarm() {
+            const deviceIds = Object.keys(devices);
+            const randomDevice = deviceIds[Math.floor(Math.random() * deviceIds.length)];
+            const symptoms = ['Low Battery', 'High Temperature', 'Low Signal', 'Device Offline'];
+            const randomSymptom = symptoms[Math.floor(Math.random() * symptoms.length)];
+            
+            createAlarm(randomDevice, randomSymptom, {});
+            updateCharts();
+        }
+
+        function resolveAlarms() {
+            alarms.forEach(alarm => {
+                if (alarm.state === 'OPEN') {
+                    alarm.state = 'RESOLVED';
+                }
+            });
+            updateAlarmsDisplay();
+            Object.keys(devices).forEach(deviceId => updateDeviceDisplay(deviceId));
+        }
+
+        function resetDemo() {
+            alarms = [];
+            devices = {
+                'sensor-11': { battery: 85, temperature: 25, rssi: -65, status: 'online' },
+                'sensor-12': { battery: 90, temperature: 22, rssi: -60, status: 'online' },
+                'gw-01': { battery: 95, temperature: 30, rssi: -50, status: 'online' },
+                'ap-01': { battery: 80, temperature: 28, rssi: -55, status: 'online' }
+            };
+            demoRunning = false;
+            
+            Object.keys(devices).forEach(deviceId => updateDeviceDisplay(deviceId));
+            updateAlarmsDisplay();
+            updateCharts();
+        }
+
+        // Initialize everything when page loads
+        window.onload = function() {
+            initCharts();
+            Object.keys(devices).forEach(deviceId => updateDeviceDisplay(deviceId));
+            updateAlarmsDisplay();
+        };
+    </script>
+</body>
+</html>
+

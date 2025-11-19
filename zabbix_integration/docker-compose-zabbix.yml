@@ -1,0 +1,96 @@
+version: '3.8'
+
+services:
+  # Zabbix Server
+  zabbix-server:
+    image: zabbix/zabbix-server-mysql:latest
+    container_name: nms-zabbix-server
+    ports:
+      - "10051:10051"
+    environment:
+      - DB_SERVER_HOST=zabbix-mysql
+      - MYSQL_DATABASE=zabbix
+      - MYSQL_USER=zabbix
+      - MYSQL_PASSWORD=zabbix_password
+      - MYSQL_ROOT_PASSWORD=root_password
+    volumes:
+      - zabbix-server-data:/var/lib/zabbix
+    networks:
+      - nms-network
+    depends_on:
+      - zabbix-mysql
+
+  # Zabbix Database
+  zabbix-mysql:
+    image: mysql:8.0
+    container_name: nms-zabbix-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_DATABASE=zabbix
+      - MYSQL_USER=zabbix
+      - MYSQL_PASSWORD=zabbix_password
+      - MYSQL_ROOT_PASSWORD=root_password
+    volumes:
+      - zabbix-mysql-data:/var/lib/mysql
+    networks:
+      - nms-network
+
+  # Zabbix Frontend
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-mysql:latest
+    container_name: nms-zabbix-web
+    ports:
+      - "8080:8080"
+    environment:
+      - ZBX_SERVER_HOST=zabbix-server
+      - DB_SERVER_HOST=zabbix-mysql
+      - MYSQL_DATABASE=zabbix
+      - MYSQL_USER=zabbix
+      - MYSQL_PASSWORD=zabbix_password
+    networks:
+      - nms-network
+    depends_on:
+      - zabbix-server
+
+  # Zabbix Agent (for NMS system)
+  zabbix-agent:
+    image: zabbix/zabbix-agent:latest
+    container_name: nms-zabbix-agent
+    ports:
+      - "10050:10050"
+    environment:
+      - ZBX_HOSTNAME=nms-system
+      - ZBX_SERVER_HOST=zabbix-server
+    volumes:
+      - ./zabbix_integration/zabbix_agentd.conf:/etc/zabbix/zabbix_agentd.conf
+    networks:
+      - nms-network
+    depends_on:
+      - zabbix-server
+
+  # NMS Zabbix Exporter
+  nms-zabbix-exporter:
+    build:
+      context: ../zabbix_integration
+      dockerfile: Dockerfile
+    container_name: nms-zabbix-exporter
+    ports:
+      - "8004:8004"
+    environment:
+      - ZABBIX_SERVER=zabbix-server
+      - ZABBIX_PORT=10051
+    volumes:
+      - ../inventory:/app/inventory:ro
+    networks:
+      - nms-network
+    depends_on:
+      - zabbix-server
+
+volumes:
+  zabbix-server-data:
+  zabbix-mysql-data:
+
+networks:
+  nms-network:
+    driver: bridge

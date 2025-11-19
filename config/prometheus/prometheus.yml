@@ -1,0 +1,49 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "rules/*.yml"
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'snmp-exporter'
+    static_configs:
+      - targets: ['snmp-exporter:9116']
+
+  - job_name: 'restconf-poller'
+    static_configs:
+      - targets: ['restconf-poller:8001']
+
+  - job_name: 'mqtt-ingestor'
+    static_configs:
+      - targets: ['mqtt-ingestor:8002']
+
+  - job_name: 'alarm-service'
+    static_configs:
+      - targets: ['alarm-service:8003']
+
+  - job_name: 'snmp-devices'
+    metrics_path: /snmp
+    params:
+      module: [if_mib]
+    static_configs:
+      - targets:
+        - '10.0.0.20'  # ap-01
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: snmp-exporter:9116
+
